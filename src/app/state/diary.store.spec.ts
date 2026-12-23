@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { shiftDate, toIsoDate } from '../core/dates';
+import { metricHistory } from '../core/logs';
 import { Product } from '../core/models';
 import { FOODS } from '../data/food-data';
 import { BackupError, parseBackup } from '../storage/backup';
@@ -97,13 +98,20 @@ describe('DiaryStore', () => {
     expect(store.record()).toEqual({ a1: 20 });
   });
 
-  it('moves from today to the new day after midnight, but keeps a chosen past date', () => {
+  it('opens a new empty day after midnight and keeps food, measurements and goals', () => {
+    const tomorrow = shiftDate(today, 1);
+    store.setAmount(foods[0], 30);
+    store.updateLog({ weight: 67.5 });
     store.selectProfile('daughter');
     store.shiftDate(-3);
-    store.refreshToday(new Date(Date.now() + 86_400_000));
-    expect(store.date()).toBe(shiftDate(today, -3));
+    store.refreshToday(new Date(`${tomorrow}T00:00:01`));
+    expect(store.date()).toBe(tomorrow);
     store.selectProfile('adult');
-    expect(store.date()).toBe(shiftDate(today, 1));
+    expect(store.date()).toBe(tomorrow);
+    expect(store.record()).toEqual({});
+    expect(metricHistory(store.logs(), 'weight', tomorrow)).toEqual([67.5]);
+    store.shiftDate(-1);
+    expect(store.record()).toEqual({ a1: 30 });
   });
 
   it('summarises categories and portions', () => {

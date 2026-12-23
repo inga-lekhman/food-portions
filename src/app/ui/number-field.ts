@@ -55,9 +55,8 @@ export class NumberField {
     const value = Math.round(Number(typed) * factor) / factor;
     if (typed === '') this.valueChange.emit(undefined);
     else if (value >= this.min() && value <= this.max()) this.valueChange.emit(value);
-    // An impossible value is replaced by the saved one; otherwise the binding shows the new one.
-    if (typed !== '' && !(value >= this.min() && value <= this.max())) input.value = this.text();
-    else if (typed !== '') input.value = formatGrams(value);
+    // Show what is now saved: an impossible value was ignored, a cleared one may have a fallback.
+    setTimeout(() => (input.value = this.text()));
   }
 
   protected select(event: Event): void {

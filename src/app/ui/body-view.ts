@@ -17,7 +17,7 @@ import { Sparkline } from './sparkline';
         <app-sparkline [values]="m.history" />
         <app-number-field
           [label]="m.label"
-          [value]="store.log()[m.key]"
+          [value]="m.history.at(-1)"
           [min]="m.min"
           [max]="m.max"
           [decimals]="1"
@@ -47,7 +47,8 @@ export class BodyView {
   protected readonly metrics = computed(() =>
     BODY_METRICS.map((m) => {
       const history = metricHistory(this.store.logs(), m.key, this.store.date());
-      return { ...m, history, detail: describe(history) };
+      const isRecorded = this.store.log()[m.key] !== undefined;
+      return { ...m, history, detail: describe(history, isRecorded) };
     }),
   );
 
@@ -56,13 +57,14 @@ export class BodyView {
   }
 }
 
-/** The latest value and its change, without judging whether it is good or bad. */
-function describe(history: readonly number[]): string {
+/** The change since the previous record, without judging whether it is good or bad. */
+function describe(history: readonly number[], isRecorded: boolean): string {
   const last = history.at(-1);
   if (last === undefined) return 'ще не записано';
+  if (!isRecorded) return 'останній запис';
   const previous = history.at(-2);
-  if (previous === undefined) return `останнє: ${formatGrams(last)}`;
+  if (previous === undefined) return 'записано';
   const change = Math.round((last - previous) * 10) / 10;
-  const sign = change > 0 ? '+' : change < 0 ? '−' : '';
-  return `останнє: ${formatGrams(last)} (${sign}${formatGrams(Math.abs(change))})`;
+  if (change === 0) return 'без змін';
+  return `${change > 0 ? '+' : '−'}${formatGrams(Math.abs(change))} від попереднього`;
 }

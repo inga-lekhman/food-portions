@@ -185,16 +185,12 @@ export class DiaryStore {
     });
   }
 
-  /** After midnight, a profile that was on "today" moves to the new day. */
+  /** After midnight both profiles open the new, empty day. Earlier days stay saved. */
   refreshToday(now = new Date()): void {
-    const previous = this.today();
     const current = toIsoDate(now);
-    if (current === previous) return;
+    if (current === this.today()) return;
     this.today.set(current);
-    this.dates.update((dates) => ({
-      adult: dates.adult === previous ? current : dates.adult,
-      daughter: dates.daughter === previous ? current : dates.daughter,
-    }));
+    this.dates.set({ adult: current, daughter: current });
   }
 
   private updateDay(record: DayRecord): void {
