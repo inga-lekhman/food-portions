@@ -5,7 +5,11 @@ import { HOST_PLATFORM } from '../platform/host-platform';
 import { DiaryStore } from '../state/diary.store';
 import { BackupError, ParsedBackup, parseBackup } from '../storage/backup';
 
-type View = { name: 'menu' } | { name: 'clear' } | { name: 'import'; backup: ParsedBackup };
+type View =
+  | { name: 'menu' }
+  | { name: 'clear' }
+  | { name: 'paste' }
+  | { name: 'import'; backup: ParsedBackup };
 
 @Component({
   selector: 'app-menu-dialog',
@@ -32,8 +36,15 @@ type View = { name: 'menu' } | { name: 'clear' } | { name: 'import'; backup: Par
                 />
               </label>
             }
-            <button type="button" class="item" (click)="exportData()">Експортувати дані</button>
-            <button type="button" class="item" (click)="file.click()">Імпортувати дані</button>
+            <button type="button" class="item" (click)="exportData()">
+              {{ copies ? 'Скопіювати всі дані' : 'Експортувати дані' }}
+            </button>
+            <button type="button" class="item" (click)="file.click()">
+              Імпортувати дані з файлу
+            </button>
+            <button type="button" class="item" (click)="openPaste()">
+              Вставити скопійовані дані
+            </button>
             <input
               #file
               type="file"
@@ -55,7 +66,12 @@ type View = { name: 'menu' } | { name: 'clear' } | { name: 'import'; backup: Par
             <p>
               Записи зберігаються лише на цьому пристрої й нікуди не надсилаються. Між телефонами
               вони не синхронізуються: на іншому телефоні застосунок буде порожнім. Щоб перенести
-              записи або мати запасну копію, експортуйте файл тут та імпортуйте його там.
+              записи або мати запасну копію,
+              {{
+                copies
+                  ? 'скопіюйте дані тут, збережіть їх у нотатках і вставте на іншому пристрої.'
+                  : 'експортуйте файл тут та імпортуйте його там.'
+              }}
             </p>
             <button type="button" class="action" (click)="close()">Закрити</button>
           }
@@ -71,9 +87,28 @@ type View = { name: 'menu' } | { name: 'clear' } | { name: 'import'; backup: Par
               <button type="button" class="action primary" (click)="clearDay()">Очистити</button>
             </div>
           }
+          @case ('paste') {
+            <label class="question" for="backup-text">Вставте сюди скопійовані дані</label>
+            <textarea
+              #pasted
+              id="backup-text"
+              rows="5"
+              autocomplete="off"
+              spellcheck="false"
+            ></textarea>
+            @if (error()) {
+              <p class="error" role="alert">{{ error() }}</p>
+            }
+            <div class="pair">
+              <button type="button" class="action" (click)="backToMenu()">Скасувати</button>
+              <button type="button" class="action primary" (click)="readText(pasted.value)">
+                Далі
+              </button>
+            </div>
+          }
           @case ('import') {
             <p class="question">
-              Днів у файлі: {{ pendingImport()?.dayCount }}. Вони замінять записи за ті самі дні в
+              Днів у копії: {{ pendingImport()?.dayCount }}. Вони замінять записи за ті самі дні в
               обох профілях, решта днів залишиться.
               @if (pendingImport()?.adjustedCount) {
                 Днів, де кількість перевищує порцію: {{ pendingImport()?.adjustedCount }}. Її буде
@@ -142,6 +177,18 @@ type View = { name: 'menu' } | { name: 'clear' } | { name: 'import'; backup: Par
       color: var(--text);
       font-size: 15px;
     }
+    textarea {
+      width: 100%;
+      margin: 8px 0;
+      padding: 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 9px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+      font-size: 16px;
+      resize: none;
+    }
     .error {
       color: var(--warn);
     }
@@ -172,6 +219,7 @@ export class MenuDialog {
   /** Short result message for the main screen. */
   readonly done = output<string>();
 
+  protected readonly copies = this.platform.exportsTo === 'clipboard';
   protected readonly view = signal<View>({ name: 'menu' });
   protected readonly error = signal('');
   protected readonly isDayEmpty = computed(() => Object.keys(this.store.record()).length === 0);
@@ -205,29 +253,49 @@ export class MenuDialog {
   }
 
   protected async exportData(): Promise<void> {
-    const saved = await this.platform.saveFile(
-      `portsii-${this.store.today()}.json`,
-      this.store.exportJson(),
-    );
-    if (saved) this.finish('Дані експортовано');
+    this.error.set('');
+    try {
+      const result = await this.platform.exportText(
+        `portsii-${this.store.today()}.json`,
+        this.store.exportJson(),
+      );
+      if (result === 'saved') this.finish('Дані експортовано');
+      if (result === 'copied') this.finish('Дані скопійовано');
+    } catch {
+      this.error.set('Не вдалося передати дані. Спробуйте на комп’ютері або оновіть застосунок.');
+    }
   }
 
   protected async readFile(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    this.error.set('');
     try {
-      const backup = parseBackup(await file.text(), this.foods);
-      this.view.set({ name: 'import', backup });
-    } catch (error) {
-      this.error.set(
-        error instanceof BackupError
-          ? error.message
-          : 'Не вдалося відкрити файл. Спробуйте ще раз.',
-      );
+      this.readText(await file.text());
+    } catch {
+      this.error.set('Не вдалося відкрити файл. Спробуйте ще раз.');
     } finally {
       input.value = '';
+    }
+  }
+
+  protected openPaste(): void {
+    this.error.set('');
+    this.view.set({ name: 'paste' });
+  }
+
+  protected backToMenu(): void {
+    this.error.set('');
+    this.view.set({ name: 'menu' });
+  }
+
+  protected readText(text: string): void {
+    this.error.set('');
+    try {
+      this.view.set({ name: 'import', backup: parseBackup(text, this.foods) });
+    } catch (error) {
+      if (!(error instanceof BackupError)) throw error;
+      this.error.set(error.message);
     }
   }
 

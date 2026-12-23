@@ -1,29 +1,35 @@
 import { InjectionToken } from '@angular/core';
 
-/** What the app needs from the place it runs in: a browser now, Telegram later. */
+export type ExportResult = 'saved' | 'copied' | 'cancelled';
+
+/** What the app needs from the place it runs in: a browser or Telegram. */
 export interface HostPlatform {
   /** Called once at startup. */
   init(): void;
-  /** Hands a text file to the user. Resolves to false when the user cancelled. */
-  saveFile(name: string, text: string): Promise<boolean>;
+  /** Whether exportText gives the user a file or puts the text on the clipboard. */
+  readonly exportsTo: 'file' | 'clipboard';
+  /** Rejects when the text could not be handed over. */
+  exportText(name: string, text: string): Promise<ExportResult>;
 }
 
 export class BrowserPlatform implements HostPlatform {
+  readonly exportsTo: HostPlatform['exportsTo'] = 'file';
+
   init(): void {
     // Ask the browser not to evict saved records when space runs low.
     void navigator.storage?.persist?.().catch(() => false);
   }
 
-  async saveFile(name: string, text: string): Promise<boolean> {
+  async exportText(name: string, text: string): Promise<ExportResult> {
     const file = new File([text], name, { type: 'application/json' });
     // An installed iPhone app handles the share sheet better than a download.
     const isTouch = matchMedia('(pointer: coarse)').matches;
     if (isTouch && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });
-        return true;
+        return 'saved';
       } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return false;
+        if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
       }
     }
     const url = URL.createObjectURL(file);
@@ -34,7 +40,7 @@ export class BrowserPlatform implements HostPlatform {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    return true;
+    return 'saved';
   }
 }
 

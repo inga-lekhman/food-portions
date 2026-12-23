@@ -105,36 +105,36 @@ src/app/
   data/       food-data.ts, the only place with food values
   storage/    local storage, validation, export/import format
   state/      DiaryStore: profile, date, records, summary (signals)
-  platform/   what depends on the host: browser now, Telegram later
+  platform/   what depends on the host: browser or Telegram
   ui/         header, summary, category, product row, menu
 ```
 
 Shares are added as exact integer fractions and grams are kept to 0.1 g, so ⅓ + ⅓ + ⅓ is exactly one
 portion and the limit cannot be passed through rounding.
 
-## Adding Telegram later
+## Telegram Mini App
 
-The app does not load or need Telegram. `platform/telegram/telegram-platform.ts` is an unused starting
-point. To connect it:
+The same published site is also the Mini App. When Telegram opens it, the app loads Telegram's
+script, opens at full height and matches Telegram's header to its own colours. The ordinary website
+does not load anything from Telegram.
 
-1. Create a bot with @BotFather and set the Pages address as its Mini App URL.
-2. Load `https://telegram.org/js/telegram-web-app.js` in `index.html` before the app. This adds an
-   external request, so a separate Telegram build is preferable.
-3. Provide the platform in `app.config.ts`:
+**Connect it to a bot** (once, in [@BotFather](https://t.me/BotFather)):
 
-   ```ts
-   {
-     provide: HOST_PLATFORM,
-     useFactory: () => {
-       const webApp = telegramWebApp();
-       return webApp ? new TelegramPlatform(webApp) : new BrowserPlatform();
-     },
-   }
-   ```
+1. Send `/newbot`, then a name (for example `Порції`) and a username that ends in `bot`.
+   BotFather replies with a token. This app does not need it; never share it or put it in this project.
+2. `/mybots` → choose the bot → **Bot Settings** → **Configure Mini App** → **Enable Mini App**, and
+   send `https://YOUR-NAME.github.io/food-portions/`.
+3. Optional: **Bot Settings** → **Menu Button**, with the same address and a label such as `Відкрити`.
 
-4. Optionally replace `KEY_VALUE_STORAGE` with Telegram CloudStorage to sync between a user's devices.
-   It is asynchronous, so load it into memory before the app starts. Records would then leave the
-   device; tell users.
+Updates pushed to GitHub reach the Mini App automatically.
 
-Telegram's web view has its own storage, so records move there by export and import. Check that file
-export works inside Telegram on both platforms and override `saveFile` if it does not.
+**Good to know**
+
+- Records stay on the device. Telegram and the browser keep separate data, and so do two phones.
+- In Telegram, export copies the data to the clipboard instead of saving a file. Import accepts
+  pasted text or a file. Keep the copy in a notes app: Telegram splits long messages.
+- Offline use is only promised for the installed website; Telegram on iPhone needs a connection.
+- The app does not read the Telegram user's identity.
+
+All Telegram code is in `src/app/platform/telegram/`. To sync a user's own devices later, replace
+`KEY_VALUE_STORAGE` with Telegram CloudStorage. Records would then be stored on Telegram's servers.

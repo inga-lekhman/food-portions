@@ -47,17 +47,17 @@ export function parseBackup(text: string, products: readonly Product[]): ParsedB
     root = JSON.parse(text);
   } catch {
     throw new BackupError(
-      'Цей файл не вдалося прочитати. Виберіть JSON-файл, збережений у «Порціях».',
+      'Ці дані не вдалося прочитати. Потрібна повна копія, збережена у «Порціях».',
     );
   }
   if (!isObject(root) || root['format'] !== FORMAT || !isObject(root['profiles'])) {
     throw new BackupError(
-      'Це не копія даних «Порцій». Виберіть файл, збережений кнопкою «Експортувати».',
+      'Це не копія даних «Порцій». Потрібна копія, створена в меню застосунку.',
     );
   }
   if (root['version'] !== VERSION) {
     throw new BackupError(
-      'Файл створено іншою версією застосунку. Оновіть «Порції» і спробуйте ще раз.',
+      'Копію створено іншою версією застосунку. Оновіть «Порції» і спробуйте ще раз.',
     );
   }
 
@@ -70,7 +70,7 @@ export function parseBackup(text: string, products: readonly Product[]): ParsedB
     const profile = source[id];
     if (profile === undefined) continue;
     if (!isObject(profile) || !isObject(profile['days'])) {
-      throw new BackupError('Файл пошкоджено. Дані на цьому пристрої не змінено.');
+      throw new BackupError('Копію пошкоджено. Дані на цьому пристрої не змінено.');
     }
     const days: Record<string, DayRecord> = {};
     for (const [date, value] of Object.entries(profile['days'])) {
