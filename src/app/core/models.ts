@@ -1,3 +1,5 @@
+import { DayLogs, Goals } from './logs';
+
 export const CATEGORY_IDS = ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Є', 'Ж'] as const;
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
@@ -9,8 +11,10 @@ export interface Product {
   readonly id: string;
   readonly category: CategoryId;
   readonly name: string;
-  /** Full portion in grams, with at most one decimal place. */
-  readonly portionGrams: number;
+  /** Full portion in grams (or in `unit`), with at most one decimal place. */
+  readonly portion: number;
+  /** Set for products counted in pieces. */
+  readonly unit?: 'шт';
   /** Informational only, per full portion. */
   readonly calories?: number;
   /** Informational only, per full portion. */
@@ -19,7 +23,7 @@ export interface Product {
   readonly needsReview?: boolean;
 }
 
-/** Product id -> grams eaten that day. */
+/** Product id -> amount eaten that day, in the product's unit. */
 export type DayRecord = Readonly<Record<string, number>>;
 
 /** Local calendar date, YYYY-MM-DD -> record. */
@@ -34,12 +38,14 @@ export interface Preferences {
 export const DEFAULT_PREFERENCES: Preferences = {
   collapsed: [],
   showProtein: true,
-  showCalories: false,
+  showCalories: true,
 };
 
 export interface ProfileData {
   readonly days: DayRecords;
   readonly preferences: Preferences;
+  readonly logs: DayLogs;
+  readonly goals: Goals;
 }
 
 export type AllProfiles = Readonly<Record<ProfileId, ProfileData>>;

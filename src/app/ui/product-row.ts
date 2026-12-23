@@ -1,7 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { formatGrams } from '../core/format';
 import { Product } from '../core/models';
-import { maxGrams, remainingGrams, stepGrams } from '../core/portions';
+import { maxAmount, remainingAmount, stepFor } from '../core/portions';
 import { DiaryStore } from '../state/diary.store';
 
 @Component({
@@ -12,13 +12,13 @@ import { DiaryStore } from '../state/diary.store';
       type="range"
       min="0"
       step="0.1"
-      [max]="product().portionGrams"
+      [max]="product().portion"
       [value]="grams()"
       [disabled]="max() === 0 && grams() === 0"
       [attr.aria-label]="product().name"
-      [attr.aria-valuetext]="format(grams()) + ' з ' + format(product().portionGrams) + ' г'"
-      [style.--used]="grams() / product().portionGrams"
-      [style.--max]="max() / product().portionGrams"
+      [attr.aria-valuetext]="format(grams()) + ' з ' + format(max()) + ' ' + unit()"
+      [style.--used]="grams() / product().portion"
+      [style.--max]="max() / product().portion"
       (input)="slide($event)"
       (keydown)="stepByKey($event)"
     />
@@ -29,19 +29,21 @@ import { DiaryStore } from '../state/diary.store';
         autocomplete="off"
         enterkeyhint="done"
         [value]="format(grams())"
-        [attr.aria-label]="product().name + ', грамів з’їдено'"
+        [attr.aria-label]="product().name + ', з’їдено, ' + unit()"
         (focus)="selectAll($event)"
         (keydown.enter)="blur($event)"
         (change)="type($event)"
       />
-      <span>/ {{ format(product().portionGrams) }} г</span>
+      <span>/ {{ format(max()) }} {{ unit() }}</span>
     </span>
 
     <div class="foot">
-      <span class="info" [class.none]="remaining() === 0">
-        <span>залишок {{ format(remaining()) }} г</span>
+      <span class="info">
         @if (nutrition()) {
-          <span class="extra">{{ nutrition() }}</span>
+          <span>{{ nutrition() }}</span>
+        }
+        @if (grams() > 0 && remaining() > 0 && !categoryFull()) {
+          <span class="more">ще {{ format(remaining()) }} {{ unit() }}</span>
         }
         @if (product().needsReview) {
           <span class="review">уточнити</span>
@@ -141,12 +143,10 @@ import { DiaryStore } from '../state/diary.store';
       color: var(--text-soft);
       line-height: 1.3;
     }
-    .info.none,
-    .extra {
-      color: var(--muted);
+    .more {
+      color: var(--accent);
     }
-    .extra,
-    .review {
+    .info span {
       white-space: nowrap;
     }
     .review {
@@ -238,23 +238,27 @@ export class ProductRow {
   readonly product = input.required<Product>();
   readonly alternatives = input.required<readonly Product[]>();
 
+  readonly categoryFull = input(false);
+
   protected readonly format = formatGrams;
   protected readonly grams = computed(() => this.store.record()[this.product().id] ?? 0);
   protected readonly max = computed(() =>
-    maxGrams(this.product(), this.alternatives(), this.store.record()),
+    maxAmount(this.product(), this.alternatives(), this.store.record()),
   );
   protected readonly remaining = computed(() =>
-    remainingGrams(this.product(), this.alternatives(), this.store.record()),
+    remainingAmount(this.product(), this.alternatives(), this.store.record()),
   );
+  protected readonly unit = computed(() => this.product().unit ?? 'г');
+  /** For the amount after the slash, so it shrinks together with the allowance. */
   protected readonly nutrition = computed(() => {
-    const { proteinGrams, calories } = this.product();
-    const { showProtein, showCalories } = this.store.preferences();
+    const { proteinGrams, calories, portion } = this.product();
+    const share = this.max() / portion;
     const parts: string[] = [];
-    if (showProtein && proteinGrams !== undefined)
-      parts.push(`білок ${formatGrams(proteinGrams)} г`);
-    // Calories are optional information in the adult profile and never shown to the daughter.
-    if (showCalories && this.store.profileId() === 'adult' && calories !== undefined) {
-      parts.push(`${formatGrams(calories)} ккал`);
+    if (this.store.showCalories() && calories !== undefined) {
+      parts.push(`${Math.round(calories * share)} ккал`);
+    }
+    if (this.store.preferences().showProtein && proteinGrams !== undefined) {
+      parts.push(`${formatGrams(proteinGrams * share)} г білка`);
     }
     return parts.join(', ');
   });
@@ -265,7 +269,7 @@ export class ProductRow {
 
   protected slide(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const step = stepGrams(this.product());
+    const step = stepFor(this.product());
     const wanted = Number(input.value);
     // Snap to whole steps, but let the ends of the scale be reached exactly.
     this.save(wanted >= this.max() ? this.max() : Math.round(wanted / step) * step);
@@ -281,7 +285,7 @@ export class ProductRow {
 
   /** Moves to the next whole step up or down. */
   protected nudge(direction: number): void {
-    const step = stepGrams(this.product());
+    const step = stepFor(this.product());
     const position = this.grams() / step;
     this.save((direction > 0 ? Math.floor(position) + 1 : Math.ceil(position) - 1) * step);
   }

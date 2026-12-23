@@ -1,4 +1,5 @@
 import { isIsoDate } from '../core/dates';
+import { DayLog, Goals } from '../core/logs';
 import {
   AllProfiles,
   DayRecord,
@@ -8,17 +9,23 @@ import {
   ProfileId,
 } from '../core/models';
 import { setAmount } from '../core/portions';
-import { isObject, parseDay, parsePreferences } from './validation';
+import { isObject, parseDay, parseGoals, parseLog, parsePreferences } from './validation';
 
 const FORMAT = 'food-portions-backup';
 const VERSION = 1;
 
 export class BackupError extends Error {}
 
+export interface BackupProfile {
+  readonly days: Record<string, DayRecord>;
+  readonly logs: Record<string, DayLog>;
+  readonly preferences: Preferences;
+  /** Missing in backups made before goals existed. */
+  readonly goals?: Goals;
+}
+
 export interface ParsedBackup {
-  readonly profiles: Partial<
-    Record<ProfileId, { days: Record<string, DayRecord>; preferences: Preferences }>
-  >;
+  readonly profiles: Partial<Record<ProfileId, BackupProfile>>;
   readonly dayCount: number;
   /** Days whose amounts exceeded the allowance and were reduced to fit. */
   readonly adjustedCount: number;
@@ -73,6 +80,8 @@ export function parseBackup(text: string, products: readonly Product[]): ParsedB
       throw new BackupError('Копію пошкоджено. Дані на цьому пристрої не змінено.');
     }
     const days: Record<string, DayRecord> = {};
+    const logs: Record<string, DayLog> = {};
+    const dates = new Set<string>();
     for (const [date, value] of Object.entries(profile['days'])) {
       const record = parseDay(value);
       if (!isIsoDate(date) || !record) {
@@ -81,9 +90,20 @@ export function parseBackup(text: string, products: readonly Product[]): ParsedB
       const fitted = fitToAllowance(record, products);
       if (Object.keys(record).some((key) => fitted[key] !== record[key])) adjustedCount++;
       days[date] = fitted;
-      dayCount++;
+      dates.add(date);
     }
-    profiles[id] = { days, preferences: parsePreferences(profile['preferences']) };
+    for (const [date, value] of Object.entries(isObject(profile['logs']) ? profile['logs'] : {})) {
+      if (!isIsoDate(date)) continue;
+      logs[date] = parseLog(value);
+      dates.add(date);
+    }
+    dayCount += dates.size;
+    profiles[id] = {
+      days,
+      logs,
+      preferences: parsePreferences(profile['preferences']),
+      ...(isObject(profile['goals']) ? { goals: parseGoals(profile['goals']) } : {}),
+    };
   }
   return { profiles, dayCount, adjustedCount };
 }

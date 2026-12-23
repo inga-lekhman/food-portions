@@ -4,6 +4,7 @@ import { FOODS } from '../data/food-data';
 import { HOST_PLATFORM } from '../platform/host-platform';
 import { DiaryStore } from '../state/diary.store';
 import { BackupError, ParsedBackup, parseBackup } from '../storage/backup';
+import { NumberField } from './number-field';
 
 type View =
   | { name: 'menu' }
@@ -13,6 +14,7 @@ type View =
 
 @Component({
   selector: 'app-menu-dialog',
+  imports: [NumberField],
   template: `
     <dialog #dialog aria-label="Меню" (click)="closeOnBackdrop($event)">
       <div class="body">
@@ -26,15 +28,25 @@ type View =
                 (change)="store.updatePreferences({ showProtein: isChecked($event) })"
               />
             </label>
-            @if (store.profileId() === 'adult') {
+            @if (store.isAdult()) {
               <label class="item">
-                <span>Показувати калорії в описі</span>
+                <span>Показувати калорії</span>
                 <input
                   type="checkbox"
                   [checked]="store.preferences().showCalories"
                   (change)="store.updatePreferences({ showCalories: isChecked($event) })"
                 />
               </label>
+              <div class="item">
+                <span>Калорій на день</span>
+                <app-number-field
+                  label="Калорій на день"
+                  [value]="store.goals().calories"
+                  [min]="1"
+                  [max]="20000"
+                  (valueChange)="store.updateGoals({ calories: $event })"
+                />
+              </div>
             }
             <button type="button" class="item" (click)="exportData()">
               {{ copies ? 'Скопіювати всі дані' : 'Експортувати дані' }}
@@ -58,7 +70,7 @@ type View =
               [disabled]="isDayEmpty()"
               (click)="view.set({ name: 'clear' })"
             >
-              Очистити день
+              Очистити раціон за день
             </button>
             @if (error()) {
               <p class="error" role="alert">{{ error() }}</p>
@@ -77,8 +89,8 @@ type View =
           }
           @case ('clear') {
             <p class="question">
-              Очистити {{ dateLabel() }} у профілі «{{ profileLabel() }}»? Інші дні та інший профіль
-              не зміняться.
+              Очистити раціон за {{ dateLabel() }} у профілі «{{ profileLabel() }}»? Інші дні, інший
+              профіль, кроки, тренування й заміри не зміняться.
             </p>
             <div class="pair">
               <button type="button" class="action" (click)="view.set({ name: 'menu' })">
@@ -156,7 +168,7 @@ type View =
       font-weight: 600;
       text-align: left;
     }
-    .item input {
+    .item input[type='checkbox'] {
       width: 22px;
       height: 22px;
       accent-color: var(--accent);
@@ -308,7 +320,7 @@ export class MenuDialog {
 
   protected clearDay(): void {
     this.store.clearDay();
-    this.finish('День очищено');
+    this.finish('Раціон очищено');
   }
 
   private finish(message: string): void {

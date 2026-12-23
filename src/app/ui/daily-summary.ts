@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { formatGrams, formatPortions } from '../core/format';
+import { formatPortions } from '../core/format';
 import { DiaryStore } from '../state/diary.store';
 
 @Component({
@@ -14,10 +14,21 @@ import { DiaryStore } from '../state/diary.store';
         <dt>Порції</dt>
         <dd>{{ portions() }}</dd>
       </div>
-      @if (store.preferences().showProtein && summary().protein.hasData) {
+      @if (store.preferences().showProtein) {
         <div>
           <dt>Білок</dt>
           <dd>{{ protein() }}</dd>
+        </div>
+      }
+      @if (store.showCalories()) {
+        <div>
+          <dt>Ккал</dt>
+          <dd>
+            {{ calories() }}
+            @if (store.goals().calories; as goal) {
+              <small>/ {{ goal }}</small>
+            }
+          </dd>
         </div>
       }
     </dl>
@@ -42,7 +53,8 @@ import { DiaryStore } from '../state/diary.store';
     }
     dl {
       display: flex;
-      gap: 20px;
+      flex-wrap: wrap;
+      gap: 4px 16px;
       margin: 0 0 8px;
     }
     dl div {
@@ -58,6 +70,11 @@ import { DiaryStore } from '../state/diary.store';
       margin: 0;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
+    }
+    small {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 400;
     }
     nav {
       display: grid;
@@ -96,9 +113,11 @@ export class DailySummary {
   protected readonly summary = this.store.summary;
   protected readonly portions = computed(() => formatPortions(this.summary().portions));
   protected readonly protein = computed(() => {
-    const { grams, isPartial } = this.summary().protein;
-    return `${isPartial ? 'від ' : ''}${formatGrams(grams)} г`;
+    const { amount, isPartial } = this.summary().protein;
+    return `${isPartial ? 'від ' : ''}${Math.round(amount)} г`;
   });
+
+  protected readonly calories = computed(() => Math.round(this.summary().calories.amount));
 
   protected jumpTo(id: string): void {
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;

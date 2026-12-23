@@ -6,12 +6,18 @@ every alternative has 50% left.
 
 Angular 22, TypeScript, signals, plain CSS. No backend, accounts, analytics or external requests.
 
-## Food data needs your values
+## What it does
 
-Edit one file: **`src/app/data/food-data.ts`**. It currently holds only the three example products
-from the brief (60 / 150 / 100 g), marked `needsReview`. They show an "уточнити" mark in the app.
-Categories Б–Ж are empty until real products are added. The rules are at the top of the file and
-`npm test` checks them.
+- **Раціон:** 38 products in eight categories. The number after the slash is what is still possible
+  for that product today; it shrinks, with its calories and protein, as alternatives are eaten.
+  A finished category shows only the chosen products.
+- **Головна, Вправи, Кроки, Заміри** (adult profile only): daily overview, workouts per week, steps,
+  weight and girths. Every goal can be changed or cleared.
+- **Донька:** the food diary only, with no calories, goals, weight or measurements.
+
+## Food data
+
+Edit one file: **`src/app/data/food-data.ts`**. The rules are at the top and `npm test` checks them.
 
 - Never change the `id` of a product that has been used, because saved days refer to it.
 - Portion sizes are not stored with each day. If you correct a size, percentages on past days are
@@ -109,7 +115,7 @@ src/app/
   ui/         header, summary, category, product row, menu
 ```
 
-Shares are added as exact integer fractions and grams are kept to 0.1 g, so ⅓ + ⅓ + ⅓ is exactly one
+A category counts as finished when less than 1% is left. Shares are added as exact integer fractions and grams are kept to 0.1 g, so ⅓ + ⅓ + ⅓ is exactly one
 portion and the limit cannot be passed through rounding.
 
 ## Telegram Mini App

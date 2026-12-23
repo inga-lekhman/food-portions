@@ -7,7 +7,8 @@ import { DayRecord, Product } from './models';
  *   category used           = sum of the shares
  *   remaining grams         = full portion × (1 − category used)
  *
- * Grams are handled as whole tenths, so 0.1 g is the finest amount.
+ * Amounts are handled as whole tenths, so 0.1 g is the finest amount.
+ * Products counted in pieces use halves.
  * `products` is always the full product list of ONE category.
  */
 export const toTenths = (grams: number): number => Math.round(grams * 10);
@@ -20,75 +21,89 @@ export function usedShare(
 ): Fraction {
   return products.reduce((sum, p) => {
     const eaten = p.id === exceptId ? 0 : toTenths(record[p.id] ?? 0);
-    return eaten > 0 ? add(sum, fraction(eaten, toTenths(p.portionGrams))) : sum;
+    return eaten > 0 ? add(sum, fraction(eaten, toTenths(p.portion))) : sum;
   }, ZERO);
 }
 
+/** Smallest amount that can be logged, in tenths. */
+const quantum = (product: Product): number => (product.unit ? 5 : 1);
+
 function availableTenths(product: Product, used: Fraction): number {
   const free = subtract(ONE, used);
-  return free.n <= 0n ? 0 : floorTimes(free, toTenths(product.portionGrams));
+  if (free.n <= 0n) return 0;
+  const tenths = floorTimes(free, toTenths(product.portion));
+  return tenths - (tenths % quantum(product));
 }
 
 /** Grams of `product` that can still be added on top of everything logged. */
-export const remainingGrams = (
+export const remainingAmount = (
   product: Product,
   products: readonly Product[],
   record: DayRecord,
 ): number => toGrams(availableTenths(product, usedShare(products, record)));
 
 /** Highest total for `product`, given what its alternatives already use. */
-export const maxGrams = (
+export const maxAmount = (
   product: Product,
   products: readonly Product[],
   record: DayRecord,
 ): number => toGrams(availableTenths(product, usedShare(products, record, product.id)));
 
-/** Returns a new record with the amount clamped to 0…maxGrams. */
+/** Returns a new record with the amount clamped to 0…maxAmount. */
 export function setAmount(
   product: Product,
   products: readonly Product[],
   record: DayRecord,
   grams: number,
 ): DayRecord {
-  const wanted = Number.isFinite(grams) ? Math.max(0, toTenths(grams)) : 0;
-  const tenths = Math.min(wanted, toTenths(maxGrams(product, products, record)));
+  const q = quantum(product);
+  const wanted = Number.isFinite(grams) ? Math.max(0, Math.round(toTenths(grams) / q) * q) : 0;
+  const tenths = Math.min(wanted, toTenths(maxAmount(product, products, record)));
   const { [product.id]: _previous, ...rest } = record;
   return tenths > 0 ? { ...rest, [product.id]: toGrams(tenths) } : rest;
 }
 
 /** Slider and +/− increment: finer for small portions such as oil or nuts. */
-export const stepGrams = (product: Product): number => (product.portionGrams <= 20 ? 0.5 : 1);
+export const stepFor = (product: Product): number =>
+  !product.unit && product.portion <= 20 ? 0.5 : 1;
 
 export interface CategoryUsage {
   /** Used share as a number from 0 to 1, for display only. */
   readonly used: number;
-  /** Whole percent. 0 and 100 appear only when exactly empty or full. */
+  /** Whole percent. 0 appears only when nothing is eaten. */
   readonly percent: number;
-  /** Nothing more can be added, not even 0.1 g of any alternative. */
+  /**
+   * Less than 1% is left. Amounts stop at 0.1 g (or half a piece), so the last
+   * crumb of a portion often cannot be logged. The limit itself stays exact.
+   */
   readonly isFull: boolean;
 }
 
 export function categoryUsage(products: readonly Product[], record: DayRecord): CategoryUsage {
   const share = usedShare(products, record);
-  const isFull = products.length > 0 && products.every((p) => availableTenths(p, share) === 0);
+  const isFull = share.n * 100n > share.d * 99n;
   const used = isFull ? 1 : toNumber(share);
   const percent = used === 0 ? 0 : isFull ? 100 : Math.min(99, Math.max(1, Math.round(used * 100)));
   return { used, percent, isFull };
 }
 
-export interface ProteinTotal {
-  readonly grams: number;
-  /** Some eaten products have no protein value, so the total is a minimum. */
+export type Nutrient = 'proteinGrams' | 'calories';
+
+export interface NutrientTotal {
+  readonly amount: number;
+  /** Some eaten products have no value, so the total is a minimum. */
   readonly isPartial: boolean;
-  readonly hasData: boolean;
 }
 
-export function proteinTotal(products: readonly Product[], record: DayRecord): ProteinTotal {
+export function nutrientTotal(
+  products: readonly Product[],
+  record: DayRecord,
+  nutrient: Nutrient,
+): NutrientTotal {
   const eaten = products.filter((p) => (record[p.id] ?? 0) > 0);
-  const known = eaten.filter((p) => p.proteinGrams !== undefined);
+  const known = eaten.filter((p) => p[nutrient] !== undefined);
   return {
-    grams: known.reduce((s, p) => s + (record[p.id] * p.proteinGrams!) / p.portionGrams, 0),
+    amount: known.reduce((sum, p) => sum + (record[p.id] * p[nutrient]!) / p.portion, 0),
     isPartial: known.length < eaten.length,
-    hasData: products.some((p) => p.proteinGrams !== undefined),
   };
 }

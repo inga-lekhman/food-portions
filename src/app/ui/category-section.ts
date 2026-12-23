@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { CategoryId, Product } from '../core/models';
 import { CategoryUsage } from '../core/portions';
 import { DiaryStore } from '../state/diary.store';
@@ -7,6 +7,11 @@ import { ProductRow } from './product-row';
 @Component({
   selector: 'app-category-section',
   imports: [ProductRow],
+  host: {
+    '(pointerdown)': 'touching.set(true)',
+    '(document:pointerup)': 'touching.set(false)',
+    '(document:pointercancel)': 'touching.set(false)',
+  },
   template: `
     <section [id]="'category-' + category()" [attr.aria-label]="'Категорія ' + category()">
       @if (products().length === 0) {
@@ -32,8 +37,12 @@ import { ProductRow } from './product-row';
         </h2>
         <div class="gauge" aria-hidden="true"><i [style.width.%]="usage().used * 100"></i></div>
         @if (!collapsed()) {
-          @for (product of products(); track product.id) {
-            <app-product-row [product]="product" [alternatives]="products()" />
+          @for (product of visible(); track product.id) {
+            <app-product-row
+              [product]="product"
+              [alternatives]="products()"
+              [categoryFull]="usage().isFull"
+            />
           }
         }
       }
@@ -115,6 +124,14 @@ export class CategorySection {
 
   protected readonly collapsed = computed(() =>
     this.store.preferences().collapsed.includes(this.category()),
+  );
+  /** True while a finger is down, so rows do not disappear in the middle of a drag. */
+  protected readonly touching = signal(false);
+  /** Once the portion is used up, only the chosen products are left on screen. */
+  protected readonly visible = computed(() =>
+    this.usage().isFull && !this.touching()
+      ? this.products().filter((p) => (this.store.record()[p.id] ?? 0) > 0)
+      : this.products(),
   );
   protected readonly hint = computed(() => {
     const count = this.products().length;

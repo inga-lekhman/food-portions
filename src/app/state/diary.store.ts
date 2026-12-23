@@ -11,10 +11,14 @@ import {
   PROFILE_IDS,
   ProfileId,
 } from '../core/models';
-import { categoryUsage, proteinTotal, setAmount } from '../core/portions';
+import { DayLog, DEFAULT_GOALS, Goals } from '../core/logs';
+import { categoryUsage, nutrientTotal, setAmount } from '../core/portions';
 import { FOODS } from '../data/food-data';
 import { createBackup, ParsedBackup } from '../storage/backup';
 import { DiaryRepository, STORAGE_PREFIX } from '../storage/diary-repository';
+
+const withoutEmpty = <T extends object>(value: T): T =>
+  Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined && v !== '')) as T;
 
 @Injectable({ providedIn: 'root' })
 export class DiaryStore {
@@ -38,6 +42,17 @@ export class DiaryStore {
     () => this.profiles()[this.profileId()].days[this.date()] ?? {},
   );
 
+  readonly logs = computed(() => this.profiles()[this.profileId()].logs);
+  readonly log = computed<DayLog>(() => this.logs()[this.date()] ?? {});
+  readonly goals = computed(() => this.profiles()[this.profileId()].goals);
+
+  /**
+   * Calories, goals, steps and measurements exist for the adult only. The daughter's
+   * profile deliberately has none of them.
+   */
+  readonly isAdult = computed(() => this.profileId() === 'adult');
+  readonly showCalories = computed(() => this.isAdult() && this.preferences().showCalories);
+
   readonly categories = computed(() =>
     CATEGORY_IDS.map((id) => {
       const products = this.productsIn(id);
@@ -49,9 +64,11 @@ export class DiaryStore {
     const usages = this.categories().map((c) => c.usage);
     return {
       categoriesUsed: usages.filter((u) => u.used > 0).length,
+      categoriesFull: usages.filter((u) => u.isFull).length,
       categoriesTotal: CATEGORY_IDS.length,
       portions: usages.reduce((sum, u) => sum + u.used, 0),
-      protein: proteinTotal(this.foods, this.record()),
+      protein: nutrientTotal(this.foods, this.record(), 'proteinGrams'),
+      calories: nutrientTotal(this.foods, this.record(), 'calories'),
     };
   });
 
@@ -96,6 +113,26 @@ export class DiaryStore {
     this.updateDay(setAmount(product, this.productsIn(product.category), this.record(), grams));
   }
 
+  /** Undefined removes a value. */
+  updateLog(change: Partial<DayLog>): void {
+    const id = this.profileId();
+    const date = this.date();
+    const log = withoutEmpty({ ...this.log(), ...change });
+    this.profiles.update((all) => ({
+      ...all,
+      [id]: { ...all[id], logs: { ...all[id].logs, [date]: log } },
+    }));
+    this.trySave(() => this.repository.saveLog(id, date, log));
+  }
+
+  updateGoals(change: Partial<Goals>): void {
+    const id = this.profileId();
+    const goals = withoutEmpty({ ...this.goals(), ...change });
+    this.profiles.update((all) => ({ ...all, [id]: { ...all[id], goals } }));
+    this.trySave(() => this.repository.saveGoals(id, goals));
+  }
+
+  /** Food only; steps, workouts and measurements stay. */
   clearDay(): void {
     this.updateDay({});
   }
@@ -126,7 +163,9 @@ export class DiaryStore {
       if (!incoming) continue;
       next[id] = {
         days: { ...next[id].days, ...incoming.days },
+        logs: { ...next[id].logs, ...incoming.logs },
         preferences: incoming.preferences,
+        goals: incoming.goals ?? next[id].goals,
       };
     }
     this.profiles.set(next);
@@ -138,6 +177,10 @@ export class DiaryStore {
         for (const [date, record] of Object.entries(incoming.days)) {
           this.repository.saveDay(id, date, record);
         }
+        for (const [date, log] of Object.entries(incoming.logs)) {
+          this.repository.saveLog(id, date, log);
+        }
+        if (incoming.goals) this.repository.saveGoals(id, incoming.goals);
       }
     });
   }
@@ -177,7 +220,7 @@ export class DiaryStore {
     try {
       return this.repository.loadAll();
     } catch {
-      const empty = { days: {}, preferences: DEFAULT_PREFERENCES };
+      const empty = { days: {}, preferences: DEFAULT_PREFERENCES, logs: {}, goals: DEFAULT_GOALS };
       return { adult: empty, daughter: empty };
     }
   }

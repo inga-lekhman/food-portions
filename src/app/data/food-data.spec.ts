@@ -12,8 +12,8 @@ describe('food data', () => {
       expect(p.id.trim()).not.toBe('');
       expect(p.name.trim()).not.toBe('');
       expect(CATEGORY_IDS).toContain(p.category);
-      expect(p.portionGrams).toBeGreaterThan(0);
-      expect(Number(p.portionGrams.toFixed(1))).toBe(p.portionGrams);
+      expect(p.portion).toBeGreaterThan(0);
+      expect(Number(p.portion.toFixed(1))).toBe(p.portion);
       expect(p.calories ?? 0).toBeGreaterThanOrEqual(0);
       expect(p.proteinGrams ?? 0).toBeGreaterThanOrEqual(0);
     });

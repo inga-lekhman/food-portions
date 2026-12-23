@@ -7,9 +7,9 @@ import { KEY_VALUE_STORAGE, KeyValueStorage } from '../storage/key-value-storage
 import { DiaryStore } from './diary.store';
 
 const foods: Product[] = [
-  { id: 'a1', category: 'А', name: 'A1', portionGrams: 60 },
-  { id: 'a2', category: 'А', name: 'A2', portionGrams: 150 },
-  { id: 'b1', category: 'Б', name: 'B1', portionGrams: 100 },
+  { id: 'a1', category: 'А', name: 'A1', portion: 60 },
+  { id: 'a2', category: 'А', name: 'A2', portion: 150 },
+  { id: 'b1', category: 'Б', name: 'B1', portion: 100 },
 ];
 
 class MemoryStorage implements KeyValueStorage {
@@ -158,5 +158,28 @@ describe('DiaryStore', () => {
     store = openApp(storage);
     expect(store.record()).toEqual({});
     expect([...storage.map.values()].filter((v) => v === '{broken')).toHaveLength(2);
+  });
+
+  it('saves steps, workouts, measurements and goals, and moves them with a backup', () => {
+    store.updateLog({ steps: 8200, workout: true });
+    store.updateLog({ weight: 67.5 });
+    store.updateGoals({ weight: 60, steps: undefined });
+    store.setAmount(foods[0], 30);
+    store.clearDay();
+    store = openApp(storage);
+    expect(store.log()).toEqual({ steps: 8200, workout: true, weight: 67.5 });
+    expect(store.goals()).toEqual({ calories: 1765, workouts: 3, weight: 60 });
+    const file = store.exportJson();
+    store = openApp(new MemoryStorage());
+    store.importBackup(parseBackup(file, foods));
+    expect(store.log().weight).toBe(67.5);
+    expect(store.goals().weight).toBe(60);
+  });
+
+  it('never shows calories in the daughter’s profile', () => {
+    expect(store.showCalories()).toBe(true);
+    store.selectProfile('daughter');
+    store.updatePreferences({ showCalories: true });
+    expect(store.showCalories()).toBe(false);
   });
 });

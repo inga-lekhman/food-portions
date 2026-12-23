@@ -1,11 +1,11 @@
 import { DayRecord, Product } from './models';
-import { categoryUsage, maxGrams, proteinTotal, remainingGrams, setAmount } from './portions';
+import { categoryUsage, maxAmount, nutrientTotal, remainingAmount, setAmount } from './portions';
 
-const product = (id: string, portionGrams: number, proteinGrams?: number): Product => ({
+const product = (id: string, portion: number, proteinGrams?: number): Product => ({
   id,
   category: 'А',
   name: id,
-  portionGrams,
+  portion,
   ...(proteinGrams === undefined ? {} : { proteinGrams }),
 });
 
@@ -13,7 +13,7 @@ const p60 = product('p60', 60);
 const p150 = product('p150', 150);
 const p100 = product('p100', 100);
 const category = [p60, p150, p100];
-const remaining = (r: DayRecord) => category.map((p) => remainingGrams(p, category, r));
+const remaining = (r: DayRecord) => category.map((p) => remainingAmount(p, category, r));
 
 describe('portion rules', () => {
   it('30 g of a 60 g portion uses 50% and halves every alternative', () => {
@@ -43,7 +43,7 @@ describe('portion rules', () => {
     expect(remaining(day)).toEqual([0, 0, 0]);
     day = setAmount(p60, category, day, 15);
     expect(remaining(day)).toEqual([45, 112.5, 75]);
-    expect(maxGrams(p60, category, day)).toBe(60);
+    expect(maxAmount(p60, category, day)).toBe(60);
   });
 
   it('removes the entry at zero and does not change the original record', () => {
@@ -68,7 +68,7 @@ describe('portion rules', () => {
     const thirds = [product('x', 30), product('y', 90), product('z', 150)];
     let day = setAmount(thirds[0], thirds, {}, 10);
     day = setAmount(thirds[1], thirds, day, 30);
-    expect(remainingGrams(thirds[2], thirds, day)).toBe(50);
+    expect(remainingAmount(thirds[2], thirds, day)).toBe(50);
     day = setAmount(thirds[2], thirds, day, 50);
     expect(categoryUsage(thirds, day).isFull).toBe(true);
   });
@@ -80,23 +80,24 @@ describe('portion rules', () => {
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 5000; i++) {
       const p = items[Math.floor(random() * items.length)];
-      day = setAmount(p, items, day, random() * p.portionGrams * 1.3);
+      day = setAmount(p, items, day, random() * p.portion * 1.3);
       // Independent check in whole numbers: common denominator of all portions.
-      const denominator = items.reduce((m, x) => m * BigInt(x.portionGrams * 10), 1n);
+      const denominator = items.reduce((m, x) => m * BigInt(x.portion * 10), 1n);
       const total = items.reduce(
         (s, x) =>
-          s +
-          (BigInt(Math.round((day[x.id] ?? 0) * 10)) * denominator) / BigInt(x.portionGrams * 10),
+          s + (BigInt(Math.round((day[x.id] ?? 0) * 10)) * denominator) / BigInt(x.portion * 10),
         0n,
       );
       expect(total <= denominator).toBe(true);
     }
   });
 
-  it('shows 0% and 100% only when they are exact', () => {
+  it('shows 0% only when empty and closes the category when under 1% is left', () => {
     const items = [product('a', 1000), product('b', 1000)];
     expect(categoryUsage(items, { a: 1 }).percent).toBe(1);
-    expect(categoryUsage(items, { a: 999 }).percent).toBe(99);
+    expect(categoryUsage(items, { a: 990 }).percent).toBe(99);
+    expect(categoryUsage(items, { a: 990 }).isFull).toBe(false);
+    expect(categoryUsage(items, { a: 991 })).toEqual({ used: 1, percent: 100, isFull: true });
     expect(categoryUsage([], {})).toEqual({ used: 0, percent: 0, isFull: false });
   });
 
@@ -106,10 +107,20 @@ describe('portion rules', () => {
     expect(remaining(day)).toEqual([0, 0, 0]);
   });
 
-  it('scales protein by the amount eaten and flags missing values', () => {
+  it('scales nutrients by the amount eaten and flags missing values', () => {
     const items = [product('a', 150, 30), product('b', 100)];
-    expect(proteinTotal(items, { a: 75 })).toEqual({ grams: 15, isPartial: false, hasData: true });
-    expect(proteinTotal(items, { a: 75, b: 10 }).isPartial).toBe(true);
-    expect(proteinTotal(category, { p60: 10 }).hasData).toBe(false);
+    expect(nutrientTotal(items, { a: 75 }, 'proteinGrams')).toEqual({
+      amount: 15,
+      isPartial: false,
+    });
+    expect(nutrientTotal(items, { a: 75, b: 10 }, 'proteinGrams').isPartial).toBe(true);
+  });
+
+  it('counts pieces in halves within the shared allowance', () => {
+    const eggs: Product = { ...product('eggs', 5), unit: 'шт' };
+    const items = [eggs, p100];
+    const day = setAmount(p100, items, {}, 45);
+    expect(maxAmount(eggs, items, day)).toBe(2.5); // 55% of 5 is 2.75
+    expect(setAmount(eggs, items, day, 2.2)).toEqual({ p100: 45, eggs: 2 });
   });
 });
