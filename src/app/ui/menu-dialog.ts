@@ -1,0 +1,251 @@
+import { Component, computed, ElementRef, inject, output, signal, viewChild } from '@angular/core';
+import { describeDate } from '../core/dates';
+import { FOODS } from '../data/food-data';
+import { HOST_PLATFORM } from '../platform/host-platform';
+import { DiaryStore } from '../state/diary.store';
+import { BackupError, ParsedBackup, parseBackup } from '../storage/backup';
+
+type View = { name: 'menu' } | { name: 'clear' } | { name: 'import'; backup: ParsedBackup };
+
+@Component({
+  selector: 'app-menu-dialog',
+  template: `
+    <dialog #dialog aria-label="Меню" (click)="closeOnBackdrop($event)">
+      <div class="body">
+        @switch (view().name) {
+          @case ('menu') {
+            <label class="item">
+              <span>Показувати білок</span>
+              <input
+                type="checkbox"
+                [checked]="store.preferences().showProtein"
+                (change)="store.updatePreferences({ showProtein: isChecked($event) })"
+              />
+            </label>
+            @if (store.profileId() === 'adult') {
+              <label class="item">
+                <span>Показувати калорії в описі</span>
+                <input
+                  type="checkbox"
+                  [checked]="store.preferences().showCalories"
+                  (change)="store.updatePreferences({ showCalories: isChecked($event) })"
+                />
+              </label>
+            }
+            <button type="button" class="item" (click)="exportData()">Експортувати дані</button>
+            <button type="button" class="item" (click)="file.click()">Імпортувати дані</button>
+            <input
+              #file
+              type="file"
+              accept=".json,application/json"
+              hidden
+              (change)="readFile($event)"
+            />
+            <button
+              type="button"
+              class="item danger"
+              [disabled]="isDayEmpty()"
+              (click)="view.set({ name: 'clear' })"
+            >
+              Очистити день
+            </button>
+            @if (error()) {
+              <p class="error" role="alert">{{ error() }}</p>
+            }
+            <p>
+              Записи зберігаються лише на цьому пристрої й нікуди не надсилаються. Між телефонами
+              вони не синхронізуються: на іншому телефоні застосунок буде порожнім. Щоб перенести
+              записи або мати запасну копію, експортуйте файл тут та імпортуйте його там.
+            </p>
+            <button type="button" class="action" (click)="close()">Закрити</button>
+          }
+          @case ('clear') {
+            <p class="question">
+              Очистити {{ dateLabel() }} у профілі «{{ profileLabel() }}»? Інші дні та інший профіль
+              не зміняться.
+            </p>
+            <div class="pair">
+              <button type="button" class="action" (click)="view.set({ name: 'menu' })">
+                Скасувати
+              </button>
+              <button type="button" class="action primary" (click)="clearDay()">Очистити</button>
+            </div>
+          }
+          @case ('import') {
+            <p class="question">
+              Днів у файлі: {{ pendingImport()?.dayCount }}. Вони замінять записи за ті самі дні в
+              обох профілях, решта днів залишиться.
+              @if (pendingImport()?.adjustedCount) {
+                Днів, де кількість перевищує порцію: {{ pendingImport()?.adjustedCount }}. Її буде
+                зменшено до порції.
+              }
+            </p>
+            <div class="pair">
+              <button type="button" class="action" (click)="view.set({ name: 'menu' })">
+                Скасувати
+              </button>
+              <button type="button" class="action primary" (click)="importData()">
+                Імпортувати
+              </button>
+            </div>
+          }
+        }
+      </div>
+    </dialog>
+  `,
+  styles: `
+    dialog {
+      width: min(100%, 480px);
+      max-width: none;
+      margin: auto auto 0;
+      padding: 0;
+      border: 0;
+      border-radius: 14px 14px 0 0;
+      background: var(--surface);
+      color: var(--text);
+    }
+    dialog::backdrop {
+      background: rgb(4 12 11 / 0.7);
+    }
+    .body {
+      padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+    .item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-height: 46px;
+      border-bottom: 1px solid var(--line-strong);
+      font-size: 15px;
+      font-weight: 600;
+      text-align: left;
+    }
+    .item input {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--accent);
+    }
+    .danger {
+      color: var(--warn);
+    }
+    .item:disabled {
+      opacity: 0.45;
+    }
+    p {
+      margin: 12px 0;
+      color: var(--text-soft);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .question {
+      color: var(--text);
+      font-size: 15px;
+    }
+    .error {
+      color: var(--warn);
+    }
+    .action {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 9px;
+      background: var(--track);
+      font-weight: 700;
+    }
+    .primary {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+  `,
+})
+export class MenuDialog {
+  protected readonly store = inject(DiaryStore);
+  private readonly foods = inject(FOODS);
+  private readonly platform = inject(HOST_PLATFORM);
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  /** Short result message for the main screen. */
+  readonly done = output<string>();
+
+  protected readonly view = signal<View>({ name: 'menu' });
+  protected readonly error = signal('');
+  protected readonly isDayEmpty = computed(() => Object.keys(this.store.record()).length === 0);
+  protected readonly profileLabel = computed(() =>
+    this.store.profileId() === 'adult' ? 'Мій' : 'Донька',
+  );
+  protected readonly dateLabel = computed(
+    () => `день (${describeDate(this.store.date(), this.store.today()).toLowerCase()})`,
+  );
+  protected readonly pendingImport = computed(() => {
+    const view = this.view();
+    return view.name === 'import' ? view.backup : null;
+  });
+
+  open(): void {
+    this.view.set({ name: 'menu' });
+    this.error.set('');
+    this.dialog().nativeElement.showModal();
+  }
+
+  protected close(): void {
+    this.dialog().nativeElement.close();
+  }
+
+  protected closeOnBackdrop(event: Event): void {
+    if (event.target === this.dialog().nativeElement) this.close();
+  }
+
+  protected isChecked(event: Event): boolean {
+    return (event.target as HTMLInputElement).checked;
+  }
+
+  protected async exportData(): Promise<void> {
+    const saved = await this.platform.saveFile(
+      `portsii-${this.store.today()}.json`,
+      this.store.exportJson(),
+    );
+    if (saved) this.finish('Дані експортовано');
+  }
+
+  protected async readFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    this.error.set('');
+    try {
+      const backup = parseBackup(await file.text(), this.foods);
+      this.view.set({ name: 'import', backup });
+    } catch (error) {
+      this.error.set(
+        error instanceof BackupError
+          ? error.message
+          : 'Не вдалося відкрити файл. Спробуйте ще раз.',
+      );
+    } finally {
+      input.value = '';
+    }
+  }
+
+  protected importData(): void {
+    const backup = this.pendingImport();
+    if (!backup) return;
+    this.store.importBackup(backup);
+    this.finish('Дані імпортовано');
+  }
+
+  protected clearDay(): void {
+    this.store.clearDay();
+    this.finish('День очищено');
+  }
+
+  private finish(message: string): void {
+    this.close();
+    // When saving failed, the main screen already shows the reason.
+    if (!this.store.saveFailed()) this.done.emit(message);
+  }
+}

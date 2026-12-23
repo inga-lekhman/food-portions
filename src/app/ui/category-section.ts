@@ -1,0 +1,127 @@
+import { Component, computed, inject, input } from '@angular/core';
+import { CategoryId, Product } from '../core/models';
+import { CategoryUsage } from '../core/portions';
+import { DiaryStore } from '../state/diary.store';
+import { ProductRow } from './product-row';
+
+@Component({
+  selector: 'app-category-section',
+  imports: [ProductRow],
+  template: `
+    <section [id]="'category-' + category()" [attr.aria-label]="'Категорія ' + category()">
+      @if (products().length === 0) {
+        <h2 class="empty">
+          <span class="letter">{{ category() }}</span><span class="hint"
+            >Продукти ще не додано</span
+          >
+        </h2>
+      } @else {
+        <h2>
+          <button
+            type="button"
+            [attr.aria-expanded]="!collapsed()"
+            (click)="store.toggleCategory(category())"
+          >
+            <span class="letter">{{ category() }}</span>
+            <span class="hint">{{ hint() }}</span>
+            <span class="percent">{{ usage().percent }}%</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true" [class.closed]="collapsed()">
+              <path d="m7 10 5 5 5-5" />
+            </svg>
+          </button>
+        </h2>
+        <div class="gauge" aria-hidden="true"><i [style.width.%]="usage().used * 100"></i></div>
+        @if (!collapsed()) {
+          @for (product of products(); track product.id) {
+            <app-product-row [product]="product" [alternatives]="products()" />
+          }
+        }
+      }
+    </section>
+  `,
+  styles: `
+    section {
+      scroll-margin-top: calc(96px + env(safe-area-inset-top));
+      padding-bottom: 10px;
+    }
+    h2 {
+      margin: 0;
+      font: inherit;
+    }
+    .empty {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 var(--gutter);
+    }
+    section:has(.empty) {
+      padding-bottom: 4px;
+    }
+    h2 button {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 42px;
+      padding: 0 var(--gutter);
+      text-align: left;
+    }
+    .letter {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--accent);
+      min-width: 26px;
+    }
+    .hint {
+      flex: 1;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.25;
+    }
+    .percent {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: var(--muted);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transform: rotate(180deg);
+    }
+    svg.closed {
+      transform: none;
+    }
+    .gauge {
+      height: 3px;
+      margin: 0 var(--gutter);
+      background: var(--line);
+    }
+    .gauge i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+    }
+  `,
+})
+export class CategorySection {
+  protected readonly store = inject(DiaryStore);
+  readonly category = input.required<CategoryId>();
+  readonly products = input.required<readonly Product[]>();
+  readonly usage = input.required<CategoryUsage>();
+
+  protected readonly collapsed = computed(() =>
+    this.store.preferences().collapsed.includes(this.category()),
+  );
+  protected readonly hint = computed(() => {
+    const count = this.products().length;
+    if (this.usage().isFull) return 'Порцію вибрано';
+    if (count === 1) return 'Одна порція на день';
+    return this.usage().used > 0
+      ? 'Решту можна взяти будь-чим зі списку'
+      : 'Одна порція на вибір, можна поєднувати';
+  });
+}

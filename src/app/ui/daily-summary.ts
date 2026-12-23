@@ -1,0 +1,109 @@
+import { Component, computed, inject } from '@angular/core';
+import { formatGrams, formatPortions } from '../core/format';
+import { DiaryStore } from '../state/diary.store';
+
+@Component({
+  selector: 'app-daily-summary',
+  template: `
+    <dl>
+      <div>
+        <dt>Категорії</dt>
+        <dd>{{ summary().categoriesUsed }} з {{ summary().categoriesTotal }}</dd>
+      </div>
+      <div>
+        <dt>Порції</dt>
+        <dd>{{ portions() }}</dd>
+      </div>
+      @if (store.preferences().showProtein && summary().protein.hasData) {
+        <div>
+          <dt>Білок</dt>
+          <dd>{{ protein() }}</dd>
+        </div>
+      }
+    </dl>
+    <nav aria-label="Перейти до категорії">
+      @for (c of store.categories(); track c.id) {
+        <button
+          type="button"
+          [style.--fill.%]="c.usage.used * 100"
+          [class.full]="c.usage.isFull"
+          [attr.aria-label]="'Категорія ' + c.id + ', використано ' + c.usage.percent + '%'"
+          (click)="jumpTo(c.id)"
+        >
+          <span>{{ c.id }}</span>
+        </button>
+      }
+    </nav>
+  `,
+  styles: `
+    :host {
+      display: block;
+      padding: 8px var(--gutter) 10px;
+    }
+    dl {
+      display: flex;
+      gap: 20px;
+      margin: 0 0 8px;
+    }
+    dl div {
+      display: flex;
+      gap: 6px;
+      align-items: baseline;
+    }
+    dt {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    dd {
+      margin: 0;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 4px;
+    }
+    nav button {
+      position: relative;
+      height: 40px;
+      border-radius: 6px;
+      overflow: hidden;
+      font-weight: 700;
+      background: var(--surface);
+    }
+    nav button::before {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      height: var(--fill);
+      background: var(--accent-deep);
+      transition: height 0.15s;
+    }
+    nav button.full {
+      color: var(--on-accent);
+    }
+    nav button.full::before {
+      background: var(--accent);
+    }
+    nav span {
+      position: relative;
+    }
+  `,
+})
+export class DailySummary {
+  protected readonly store = inject(DiaryStore);
+  protected readonly summary = this.store.summary;
+  protected readonly portions = computed(() => formatPortions(this.summary().portions));
+  protected readonly protein = computed(() => {
+    const { grams, isPartial } = this.summary().protein;
+    return `${isPartial ? 'від ' : ''}${formatGrams(grams)} г`;
+  });
+
+  protected jumpTo(id: string): void {
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+      .getElementById(`category-${id}`)
+      ?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+  }
+}
