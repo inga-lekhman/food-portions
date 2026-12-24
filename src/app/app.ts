@@ -25,7 +25,6 @@ import { WorkoutsView } from './ui/workouts-view';
     BodyView,
     TabBar,
   ],
-  host: { '[attr.data-profile]': 'store.profileId()' },
   template: `
     <app-header (menu)="dialog.open()" />
     @if (store.saveFailed()) {
@@ -65,7 +64,7 @@ import { WorkoutsView } from './ui/workouts-view';
         }
       }
     </main>
-    @if (store.isAdult()) {
+    @if (!store.foodOnly()) {
       <app-tab-bar [(tab)]="tab" />
     }
     <app-menu-dialog #dialog (done)="notify($event)" />
@@ -77,18 +76,13 @@ import { WorkoutsView } from './ui/workouts-view';
   `,
   styles: `
     :host {
-      --accent: #f0c75e;
-      --accent-deep: #6d5f2c;
-      --on-accent: #1d1a0a;
+      --accent: #f3a3b5;
+      --accent-deep: #74455a;
+      --on-accent: #2b0d16;
       display: block;
       max-width: 560px;
       margin: 0 auto;
       padding-bottom: calc(80px + env(safe-area-inset-bottom));
-    }
-    :host([data-profile='daughter']) {
-      --accent: #f3a3b5;
-      --accent-deep: #74455a;
-      --on-accent: #2b0d16;
     }
     .banner {
       margin: 0;
@@ -129,8 +123,7 @@ import { WorkoutsView } from './ui/workouts-view';
 export class App {
   protected readonly store = inject(DiaryStore);
   protected readonly tab = signal<Tab>('food');
-  /** The daughter's profile has the food diary only. */
-  protected readonly section = computed<Tab>(() => (this.store.isAdult() ? this.tab() : 'food'));
+  protected readonly section = computed<Tab>(() => (this.store.foodOnly() ? 'food' : this.tab()));
   protected readonly updateReady = signal(false);
   protected readonly message = signal('');
   private messageTimer?: ReturnType<typeof setTimeout>;

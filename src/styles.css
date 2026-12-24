@@ -18,14 +18,14 @@
 
 :root {
   color-scheme: dark;
-  --bg: #10211f;
-  --surface: #1b322f;
-  --line: #243d39;
-  --line-strong: #47645e;
-  --track: #47645e;
-  --text: #f1f5ec;
-  --text-soft: #c9d6cd;
-  --muted: #9fb5ac;
+  --bg: #1d1d20;
+  --surface: #2a2a2e;
+  --line: #35353a;
+  --line-strong: #5c5b64;
+  --track: #5c5b64;
+  --text: #f5f4f6;
+  --text-soft: #d3d1d8;
+  --muted: #aba9b3;
   --warn: #ffb38a;
   --gutter: 14px;
 }

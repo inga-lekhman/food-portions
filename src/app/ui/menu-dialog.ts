@@ -28,7 +28,7 @@ type View =
                 (change)="store.updatePreferences({ showProtein: isChecked($event) })"
               />
             </label>
-            @if (store.isAdult()) {
+            @if (!store.foodOnly()) {
               <label class="item">
                 <span>Показувати калорії</span>
                 <input
@@ -48,6 +48,14 @@ type View =
                 />
               </div>
             }
+            <label class="item">
+              <span>Лише раціон<small>без калорій, цілей, ваги й активності</small></span>
+              <input
+                type="checkbox"
+                [checked]="store.foodOnly()"
+                (change)="store.updatePreferences({ foodOnly: isChecked($event) })"
+              />
+            </label>
             <button type="button" class="item" (click)="exportData()">
               {{ copies ? 'Скопіювати всі дані' : 'Експортувати дані' }}
             </button>
@@ -89,8 +97,8 @@ type View =
           }
           @case ('clear') {
             <p class="question">
-              Очистити раціон за {{ dateLabel() }} у профілі «{{ profileLabel() }}»? Інші дні, інший
-              профіль, кроки, тренування й заміри не зміняться.
+              Очистити раціон за {{ dateLabel() }}? Інші дні, кроки, тренування й заміри не
+              зміняться.
             </p>
             <div class="pair">
               <button type="button" class="action" (click)="view.set({ name: 'menu' })">
@@ -120,8 +128,8 @@ type View =
           }
           @case ('import') {
             <p class="question">
-              Днів у копії: {{ pendingImport()?.dayCount }}. Вони замінять записи за ті самі дні в
-              обох профілях, решта днів залишиться.
+              Днів у копії: {{ pendingImport()?.dayCount }}. Вони замінять записи за ті самі дні,
+              решта днів залишиться.
               @if (pendingImport()?.adjustedCount) {
                 Днів, де кількість перевищує порцію: {{ pendingImport()?.adjustedCount }}. Її буде
                 зменшено до порції.
@@ -152,7 +160,7 @@ type View =
       color: var(--text);
     }
     dialog::backdrop {
-      background: rgb(4 12 11 / 0.7);
+      background: rgb(8 8 10 / 0.7);
     }
     .body {
       padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
@@ -172,6 +180,12 @@ type View =
       width: 22px;
       height: 22px;
       accent-color: var(--accent);
+    }
+    small {
+      display: block;
+      color: var(--text-soft);
+      font-size: 13px;
+      font-weight: 400;
     }
     .danger {
       color: var(--warn);
@@ -235,9 +249,6 @@ export class MenuDialog {
   protected readonly view = signal<View>({ name: 'menu' });
   protected readonly error = signal('');
   protected readonly isDayEmpty = computed(() => Object.keys(this.store.record()).length === 0);
-  protected readonly profileLabel = computed(() =>
-    this.store.profileId() === 'adult' ? 'Мій' : 'Донька',
-  );
   protected readonly dateLabel = computed(
     () => `день (${describeDate(this.store.date(), this.store.today()).toLowerCase()})`,
   );

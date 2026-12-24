@@ -1,6 +1,5 @@
 import { Component, computed, inject, output } from '@angular/core';
 import { describeDate } from '../core/dates';
-import { ProfileId } from '../core/models';
 import { DiaryStore } from '../state/diary.store';
 
 @Component({
@@ -8,17 +7,6 @@ import { DiaryStore } from '../state/diary.store';
   template: `
     <div class="row">
       <h1>Порції</h1>
-      <div class="profiles" role="group" aria-label="Профіль">
-        @for (p of profiles; track p.id) {
-          <button
-            type="button"
-            [attr.aria-pressed]="store.profileId() === p.id"
-            (click)="store.selectProfile(p.id)"
-          >
-            {{ p.label }}
-          </button>
-        }
-      </div>
       <button type="button" class="icon" aria-label="Меню" (click)="menu.emit()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
@@ -75,23 +63,6 @@ import { DiaryStore } from '../state/diary.store';
       font-size: 18px;
       font-weight: 750;
       letter-spacing: -0.01em;
-    }
-    .profiles {
-      display: flex;
-      padding: 2px;
-      border-radius: 9px;
-      background: var(--surface);
-    }
-    .profiles button {
-      min-height: 34px;
-      padding: 0 12px;
-      border-radius: 7px;
-      color: var(--muted);
-      font-weight: 600;
-    }
-    .profiles button[aria-pressed='true'] {
-      background: var(--accent);
-      color: var(--on-accent);
     }
     .icon {
       width: 40px;
@@ -151,10 +122,6 @@ export class Header {
   protected readonly store = inject(DiaryStore);
   readonly menu = output();
 
-  protected readonly profiles: readonly { id: ProfileId; label: string }[] = [
-    { id: 'adult', label: 'Мій' },
-    { id: 'daughter', label: 'Донька' },
-  ];
   protected readonly isToday = computed(() => this.store.date() === this.store.today());
   protected readonly dateLabel = computed(() =>
     describeDate(this.store.date(), this.store.today()),

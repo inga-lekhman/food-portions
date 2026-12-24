@@ -1,6 +1,6 @@
 # Порції — food portion tracker
 
-A mobile-first PWA for two profiles (Мій / Донька). Every category А–Ж is one shared portion, and the
+A mobile-first PWA. Each device keeps its own diary. Every category А–Ж is one shared portion, and the
 products inside it are interchangeable: eating 30 g of a 60 g product uses 50% of the category, so
 every alternative has 50% left.
 
@@ -11,9 +11,10 @@ Angular 22, TypeScript, signals, plain CSS. No backend, accounts, analytics or e
 - **Раціон:** 38 products in eight categories. The number after the slash is what is still possible
   for that product today; it shrinks, with its calories and protein, as alternatives are eaten.
   A finished category shows only the chosen products.
-- **Головна, Вправи, Кроки, Заміри** (adult profile only): daily overview, workouts per week, steps,
+- **Головна, Вправи, Кроки, Заміри**: daily overview, workouts per week, steps,
   weight and girths. Every goal can be changed or cleared.
-- **Донька:** the food diary only, with no calories, goals, weight or measurements.
+- **Лише раціон** (in the menu): leaves the food diary only, with no calories, goals, weight or
+  measurements. Use it on a child's phone.
 
 ## Food data
 
@@ -98,10 +99,10 @@ Open the app once online; after that it works offline.
 
 ## Your data
 
-Records are in this browser's local storage, one entry per profile and date. **Nothing is synchronised
+Records are in this browser's local storage, one entry per date. **Nothing is synchronised
 between devices**: a second phone starts empty. To move or back up data, use Меню → **Експортувати
 дані**, then **Імпортувати дані** on the other phone. Import replaces the days contained in the file
-(both profiles) and leaves other days alone. Deleting the app or browser data deletes the records.
+and leaves other days alone. Deleting the app or browser data deletes the records.
 
 ## Structure
 
@@ -110,7 +111,7 @@ src/app/
   core/       portion rules, exact fractions, dates, types (no Angular, no browser access)
   data/       food-data.ts, the only place with food values
   storage/    local storage, validation, export/import format
-  state/      DiaryStore: profile, date, records, summary (signals)
+  state/      DiaryStore: date, records, summary (signals)
   platform/   what depends on the host: browser or Telegram
   ui/         header, summary, category, product row, menu
 ```

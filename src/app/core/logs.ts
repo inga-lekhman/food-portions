@@ -1,6 +1,6 @@
 import { shiftDate } from './dates';
 
-/** Steps, workout and body measurements of one day. Used in the adult profile only. */
+/** Steps, workout and body measurements of one day. */
 export interface DayLog {
   readonly steps?: number;
   readonly workout?: boolean;

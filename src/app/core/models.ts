@@ -3,9 +3,6 @@ import { DayLogs, Goals } from './logs';
 export const CATEGORY_IDS = ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Є', 'Ж'] as const;
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
-export const PROFILE_IDS = ['adult', 'daughter'] as const;
-export type ProfileId = (typeof PROFILE_IDS)[number];
-
 export interface Product {
   /** Permanent key used in saved records. Never change or reuse it. */
   readonly id: string;
@@ -33,19 +30,21 @@ export interface Preferences {
   readonly collapsed: readonly CategoryId[];
   readonly showProtein: boolean;
   readonly showCalories: boolean;
+  /** Hides calories, goals, workouts, steps and measurements, e.g. on a child's phone. */
+  readonly foodOnly: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   collapsed: [],
   showProtein: true,
   showCalories: true,
+  foodOnly: false,
 };
 
-export interface ProfileData {
+/** Everything saved on this device. */
+export interface Diary {
   readonly days: DayRecords;
   readonly preferences: Preferences;
   readonly logs: DayLogs;
   readonly goals: Goals;
 }
-
-export type AllProfiles = Readonly<Record<ProfileId, ProfileData>>;

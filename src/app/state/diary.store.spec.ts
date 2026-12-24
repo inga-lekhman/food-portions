@@ -47,20 +47,6 @@ describe('DiaryStore', () => {
     store = openApp(storage);
   });
 
-  it('keeps profiles separate, including date and preferences', () => {
-    store.setAmount(foods[0], 30);
-    store.shiftDate(-1);
-    store.toggleCategory('Б');
-    store.selectProfile('daughter');
-    expect(store.date()).toBe(today);
-    expect(store.record()).toEqual({});
-    expect(store.preferences().collapsed).toEqual([]);
-    store.setAmount(foods[0], 15);
-    store.selectProfile('adult');
-    store.selectDate(today);
-    expect(store.record()).toEqual({ a1: 30 });
-  });
-
   it('keeps dates separate and does not go into the future', () => {
     store.setAmount(foods[0], 30);
     store.shiftDate(-1);
@@ -74,39 +60,29 @@ describe('DiaryStore', () => {
 
   it('survives a refresh', () => {
     store.setAmount(foods[0], 30);
-    store.selectProfile('daughter');
-    store.setAmount(foods[2], 25);
+    store.toggleCategory('Б');
     store = openApp(storage);
-    expect(store.profileId()).toBe('daughter');
-    expect(store.record()).toEqual({ b1: 25 });
-    store.selectProfile('adult');
     expect(store.record()).toEqual({ a1: 30 });
+    expect(store.preferences().collapsed).toEqual(['Б']);
   });
 
-  it('clears only the selected profile and date', () => {
+  it('clears only the selected date', () => {
     store.setAmount(foods[0], 30);
     store.shiftDate(-1);
     store.setAmount(foods[0], 20);
-    store.selectProfile('daughter');
-    store.setAmount(foods[0], 10);
     store.clearDay();
     store = openApp(storage);
-    expect(store.record()).toEqual({});
-    store.selectProfile('adult');
     expect(store.record()).toEqual({ a1: 30 });
     store.shiftDate(-1);
-    expect(store.record()).toEqual({ a1: 20 });
+    expect(store.record()).toEqual({});
   });
 
   it('opens a new empty day after midnight and keeps food, measurements and goals', () => {
     const tomorrow = shiftDate(today, 1);
     store.setAmount(foods[0], 30);
     store.updateLog({ weight: 67.5 });
-    store.selectProfile('daughter');
     store.shiftDate(-3);
     store.refreshToday(new Date(`${tomorrow}T00:00:01`));
-    expect(store.date()).toBe(tomorrow);
-    store.selectProfile('adult');
     expect(store.date()).toBe(tomorrow);
     expect(store.record()).toEqual({});
     expect(metricHistory(store.logs(), 'weight', tomorrow)).toEqual([67.5]);
@@ -123,8 +99,6 @@ describe('DiaryStore', () => {
 
   it('restores an export on an empty device and leaves other days alone', () => {
     store.setAmount(foods[0], 30);
-    store.selectProfile('daughter');
-    store.setAmount(foods[1], 70);
     const file = store.exportJson();
 
     storage = new MemoryStorage();
@@ -136,8 +110,6 @@ describe('DiaryStore', () => {
     expect(store.record()).toEqual({ a1: 30 });
     store.shiftDate(-1);
     expect(store.record()).toEqual({ b1: 5 });
-    store.selectProfile('daughter');
-    expect(store.record()).toEqual({ a2: 70 });
   });
 
   it('rejects foreign or damaged files and fits oversized amounts', () => {
@@ -149,7 +121,7 @@ describe('DiaryStore', () => {
     expect(() => parseBackup(file({ '2026-02-01': { a1: 'x' } }), foods)).toThrow(BackupError);
     const parsed = parseBackup(file({ '2026-02-01': { a1: 30, a2: 150 } }), foods);
     expect(parsed.adjustedCount).toBe(1);
-    expect(parsed.profiles.adult?.days['2026-02-01']).toEqual({ a1: 30, a2: 75 });
+    expect(parsed.diary.days['2026-02-01']).toEqual({ a1: 30, a2: 75 });
   });
 
   it('reports when the device refuses to save', () => {
@@ -184,10 +156,49 @@ describe('DiaryStore', () => {
     expect(store.goals().weight).toBe(60);
   });
 
-  it('never shows calories in the daughter’s profile', () => {
+  it('hides calories in food-only mode', () => {
     expect(store.showCalories()).toBe(true);
-    store.selectProfile('daughter');
-    store.updatePreferences({ showCalories: true });
+    store.updatePreferences({ foodOnly: true });
+    store = openApp(storage);
     expect(store.showCalories()).toBe(false);
+  });
+
+  describe('data from the time of two profiles', () => {
+    const key = (owner: string, date = today) => `food-portions:v1:${owner}:day:${date}`;
+    const v1 = (adult: object, daughter: object) =>
+      JSON.stringify({
+        format: 'food-portions-backup',
+        version: 1,
+        profiles: { adult: { days: adult }, daughter: { days: daughter } },
+      });
+
+    it('keeps the main profile and does not mix in the other one', () => {
+      storage = new MemoryStorage();
+      storage.map.set(key('adult'), '{"a1":30}');
+      storage.map.set(key('daughter'), '{"a2":70}');
+      store = openApp(storage);
+      expect(store.record()).toEqual({ a1: 30 });
+      expect(store.foodOnly()).toBe(false);
+      expect(storage.map.get(key('daughter'))).toBe('{"a2":70}');
+    });
+
+    it('takes over the daughter profile when only that one was used, once', () => {
+      storage = new MemoryStorage();
+      storage.map.set(key('daughter'), '{"a2":70}');
+      store = openApp(storage);
+      expect(store.record()).toEqual({ a2: 70 });
+      expect(store.foodOnly()).toBe(true);
+      store.clearDay();
+      store = openApp(storage);
+      expect(store.record()).toEqual({});
+    });
+
+    it('reads old backups by the same rule', () => {
+      const main = parseBackup(v1({ [today]: { a1: 30 } }, { [today]: { a2: 70 } }), foods);
+      expect(main.diary.days[today]).toEqual({ a1: 30 });
+      const other = parseBackup(v1({}, { [today]: { a2: 70 } }), foods);
+      expect(other.diary.days[today]).toEqual({ a2: 70 });
+      expect(other.diary.preferences.foodOnly).toBe(true);
+    });
   });
 });

@@ -18,12 +18,13 @@ export function parseDay(value: unknown): DayRecord | null {
 
 export function parsePreferences(value: unknown): Preferences {
   if (!isObject(value)) return DEFAULT_PREFERENCES;
-  const { collapsed, showProtein, showCalories } = value;
+  const { collapsed, showProtein, showCalories, foodOnly } = value;
   return {
     collapsed: Array.isArray(collapsed) ? CATEGORY_IDS.filter((c) => collapsed.includes(c)) : [],
     showProtein: typeof showProtein === 'boolean' ? showProtein : DEFAULT_PREFERENCES.showProtein,
     showCalories:
       typeof showCalories === 'boolean' ? showCalories : DEFAULT_PREFERENCES.showCalories,
+    foodOnly: foodOnly === true,
   };
 }
 

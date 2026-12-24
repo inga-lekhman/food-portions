@@ -15,7 +15,7 @@ export interface TelegramWebApp {
 const SDK_URL = 'https://telegram.org/js/telegram-web-app.js';
 const SDK_TIMEOUT_MS = 5000;
 const SESSION_FLAG = 'food-portions:telegram';
-const BACKGROUND = '#10211f';
+const BACKGROUND = '#1d1d20';
 
 /** Telegram adds tgWebApp… launch parameters to the address; a reload may drop them. */
 export function isOpenedInTelegram(hash = location.hash): boolean {
