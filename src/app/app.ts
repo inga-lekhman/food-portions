@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { SwUpdate } from '@angular/service-worker';
+import { AppUpdates } from './platform/app-updates';
 import { HOST_PLATFORM } from './platform/host-platform';
 import { DiaryStore } from './state/diary.store';
 import { BodyView } from './ui/body-view';
@@ -33,8 +33,10 @@ import { WorkoutsView } from './ui/workouts-view';
         запис ще раз.
       </p>
     }
-    @if (updateReady()) {
-      <p class="banner">Є нова версія. <button type="button" (click)="reload()">Оновити</button></p>
+    @if (updates.isReady()) {
+      <p class="banner">
+        Є нова версія. <button type="button" (click)="updates.reload()">Оновити</button>
+      </p>
     }
     <main>
       @switch (section()) {
@@ -123,7 +125,7 @@ export class App {
   protected readonly store = inject(DiaryStore);
   protected readonly tab = signal<Tab>('food');
   protected readonly section = computed<Tab>(() => (this.store.foodOnly() ? 'food' : this.tab()));
-  protected readonly updateReady = signal(false);
+  protected readonly updates = inject(AppUpdates);
   protected readonly message = signal('');
   private messageTimer?: ReturnType<typeof setTimeout>;
 
@@ -133,18 +135,12 @@ export class App {
       this.section();
       scrollTo(0, 0);
     });
-    inject(SwUpdate).versionUpdates.subscribe((event) => {
-      if (event.type === 'VERSION_READY') this.updateReady.set(true);
-    });
+    this.updates.start();
   }
 
   protected notify(text: string): void {
     clearTimeout(this.messageTimer);
     this.message.set(text);
     this.messageTimer = setTimeout(() => this.message.set(''), 2500);
-  }
-
-  protected reload(): void {
-    location.reload();
   }
 }
