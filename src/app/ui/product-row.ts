@@ -51,40 +51,18 @@ import { DiaryStore } from '../state/diary.store';
       />
       <span class="controls">
         @if (grams() > 0) {
-          <button
-            type="button"
-            class="word"
-            (click)="save(0)"
-            [attr.aria-label]="'Скинути ' + product().name"
-          >
+          <button type="button" (click)="save(0)" [attr.aria-label]="'Скинути ' + product().name">
             скинути
           </button>
         } @else if (remaining() > 0) {
           <button
             type="button"
-            class="word"
             (click)="save(max())"
             [attr.aria-label]="'Вибрати весь залишок: ' + product().name"
           >
             усе
           </button>
         }
-        <button
-          type="button"
-          [disabled]="grams() === 0"
-          (click)="nudge(-1)"
-          [attr.aria-label]="'Менше: ' + product().name"
-        >
-          −
-        </button>
-        <button
-          type="button"
-          [disabled]="remaining() === 0"
-          (click)="nudge(1)"
-          [attr.aria-label]="'Більше: ' + product().name"
-        >
-          +
-        </button>
       </span>
     </div>
   `,
@@ -161,29 +139,17 @@ import { DiaryStore } from '../state/diary.store';
     .review {
       color: var(--warn);
     }
-    /* Fixed width: buttons that come and go must not resize the slider. */
+    /* Fixed width: a button that comes and goes must not resize the slider. */
     .controls {
-      display: flex;
       flex: none;
-      width: 146px;
-      justify-content: flex-end;
-      margin-right: -8px;
+      width: 60px;
+      text-align: right;
     }
     .controls button {
-      width: 40px;
-      height: 36px;
-      font-size: 20px;
-      color: var(--text);
-    }
-    .controls .word {
-      position: relative;
-      width: auto;
-      padding: 0 6px;
-      font-size: 13px;
+      height: 38px;
+      padding-left: 6px;
       color: var(--accent);
-    }
-    .controls button:disabled {
-      opacity: 0.3;
+      font-size: 13px;
     }
 
     input[type='range'] {
