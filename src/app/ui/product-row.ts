@@ -91,7 +91,7 @@ import { DiaryStore } from '../state/diary.store';
   styles: `
     :host {
       display: grid;
-      grid-template-columns: 26px minmax(0, 1fr) auto;
+      grid-template-columns: 22px minmax(0, 1fr) auto;
       column-gap: 8px;
       align-items: center;
       padding: 7px var(--gutter) 2px;
@@ -100,11 +100,11 @@ import { DiaryStore } from '../state/diary.store';
     .letter {
       display: grid;
       place-items: center;
-      height: 24px;
-      border-radius: 6px;
+      height: 20px;
+      border-radius: 5px;
       background: var(--category);
       color: var(--bg);
-      font-size: 14px;
+      font-size: 12px;
       font-weight: 800;
     }
     .name {

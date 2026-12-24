@@ -78,28 +78,29 @@ import { ProductRow } from './product-row';
       align-items: center;
       gap: 10px;
       width: 100%;
-      min-height: 42px;
+      min-height: 38px;
       padding: 0 var(--gutter);
       text-align: left;
     }
     .letter {
       display: grid;
       place-items: center;
-      width: 26px;
-      height: 24px;
-      border-radius: 6px;
+      width: 22px;
+      height: 20px;
+      border-radius: 5px;
       background: var(--category);
       color: var(--bg);
-      font-size: 14px;
+      font-size: 12px;
       font-weight: 800;
     }
     .hint {
       flex: 1;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 12px;
       line-height: 1.25;
     }
     .percent {
+      font-size: 13px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }

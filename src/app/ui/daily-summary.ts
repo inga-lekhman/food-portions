@@ -85,7 +85,8 @@ import { CATEGORY_COLORS } from './category-colors';
     }
     nav button {
       position: relative;
-      height: 40px;
+      height: 34px;
+      font-size: 13px;
       border-radius: 6px;
       overflow: hidden;
       font-weight: 700;
