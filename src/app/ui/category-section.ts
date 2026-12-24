@@ -2,12 +2,14 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { CategoryId, Product } from '../core/models';
 import { CategoryUsage } from '../core/portions';
 import { DiaryStore } from '../state/diary.store';
+import { CATEGORY_COLORS } from './category-colors';
 import { ProductRow } from './product-row';
 
 @Component({
   selector: 'app-category-section',
   imports: [ProductRow],
   host: {
+    '[style.--category]': 'color()',
     '(pointerdown)': 'touching.set(true)',
     '(document:pointerup)': 'touching.set(false)',
     '(document:pointercancel)': 'touching.set(false)',
@@ -24,10 +26,15 @@ import { ProductRow } from './product-row';
         <h2>
           <button
             type="button"
+            [attr.aria-label]="
+              'Категорія ' + category() + ': ' + hint() + ', ' + usage().percent + '%'
+            "
             [attr.aria-expanded]="!collapsed()"
             (click)="store.toggleCategory(category())"
           >
-            <span class="letter">{{ category() }}</span>
+            @if (collapsed()) {
+              <span class="letter">{{ category() }}</span>
+            }
             <span class="hint">{{ hint() }}</span>
             <span class="percent">{{ usage().percent }}%</span>
             <svg viewBox="0 0 24 24" aria-hidden="true" [class.closed]="collapsed()">
@@ -76,10 +83,15 @@ import { ProductRow } from './product-row';
       text-align: left;
     }
     .letter {
-      font-size: 22px;
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--category);
+      color: var(--bg);
+      font-size: 14px;
       font-weight: 800;
-      color: var(--accent);
-      min-width: 26px;
     }
     .hint {
       flex: 1;
@@ -112,7 +124,7 @@ import { ProductRow } from './product-row';
     .gauge i {
       display: block;
       height: 100%;
-      background: var(--accent);
+      background: var(--category);
     }
   `,
 })
@@ -122,6 +134,7 @@ export class CategorySection {
   readonly products = input.required<readonly Product[]>();
   readonly usage = input.required<CategoryUsage>();
 
+  protected readonly color = computed(() => CATEGORY_COLORS[this.category()]);
   protected readonly collapsed = computed(() =>
     this.store.preferences().collapsed.includes(this.category()),
   );
@@ -139,6 +152,6 @@ export class CategorySection {
     if (count === 1) return 'Одна порція на день';
     return this.usage().used > 0
       ? 'Решту можна взяти будь-чим зі списку'
-      : 'Одна порція на вибір, можна поєднувати';
+      : 'Одна порція, можна поєднувати';
   });
 }

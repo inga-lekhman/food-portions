@@ -7,21 +7,8 @@ import { DiaryStore } from '../state/diary.store';
 @Component({
   selector: 'app-product-row',
   template: `
+    <span class="letter" aria-hidden="true">{{ product().category }}</span>
     <span class="name">{{ product().name }}</span>
-    <input
-      type="range"
-      min="0"
-      step="0.1"
-      [max]="product().portion"
-      [value]="grams()"
-      [disabled]="max() === 0 && grams() === 0"
-      [attr.aria-label]="product().name"
-      [attr.aria-valuetext]="format(grams()) + ' з ' + format(max()) + ' ' + unit()"
-      [style.--used]="grams() / product().portion"
-      [style.--max]="max() / product().portion"
-      (input)="slide($event)"
-      (keydown)="stepByKey($event)"
-    />
     <span class="amount">
       <input
         type="text"
@@ -36,19 +23,32 @@ import { DiaryStore } from '../state/diary.store';
       />
       <span>/ {{ format(max()) }} {{ unit() }}</span>
     </span>
-
+    <span class="info">
+      {{ nutrition() }}
+      @if (product().needsReview) {
+        <span class="review">уточнити</span>
+      }
+    </span>
+    <span class="more">
+      @if (grams() > 0 && remaining() > 0 && !categoryFull()) {
+        ще {{ format(remaining()) }} {{ unit() }}
+      }
+    </span>
     <div class="foot">
-      <span class="info">
-        @if (nutrition()) {
-          <span>{{ nutrition() }}</span>
-        }
-        @if (grams() > 0 && remaining() > 0 && !categoryFull()) {
-          <span class="more">ще {{ format(remaining()) }} {{ unit() }}</span>
-        }
-        @if (product().needsReview) {
-          <span class="review">уточнити</span>
-        }
-      </span>
+      <input
+        type="range"
+        min="0"
+        step="0.1"
+        [max]="product().portion"
+        [value]="grams()"
+        [disabled]="max() === 0 && grams() === 0"
+        [attr.aria-label]="product().name"
+        [attr.aria-valuetext]="format(grams()) + ' з ' + format(max()) + ' ' + unit()"
+        [style.--used]="grams() / product().portion"
+        [style.--max]="max() / product().portion"
+        (input)="slide($event)"
+        (keydown)="stepByKey($event)"
+      />
       <span class="controls">
         @if (grams() > 0) {
           <button
@@ -91,13 +91,24 @@ import { DiaryStore } from '../state/diary.store';
   styles: `
     :host {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto;
+      grid-template-columns: 26px minmax(0, 1fr) auto;
       column-gap: 8px;
       align-items: center;
-      padding: 5px var(--gutter) 3px;
+      padding: 7px var(--gutter) 2px;
       border-bottom: 1px solid var(--line);
     }
+    .letter {
+      display: grid;
+      place-items: center;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--category);
+      color: var(--bg);
+      font-size: 14px;
+      font-weight: 800;
+    }
     .name {
+      font-size: 15px;
       font-weight: 600;
       line-height: 1.2;
       overflow-wrap: anywhere;
@@ -127,31 +138,30 @@ import { DiaryStore } from '../state/diary.store';
       font-weight: 700;
       text-align: right;
     }
-    /* Its own full-width line: buttons that come and go must not resize the slider. */
+    .info {
+      grid-column: 2;
+      min-height: 17px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.3;
+    }
+    .more {
+      color: var(--text-soft);
+      font-size: 13px;
+      line-height: 1.3;
+      text-align: right;
+      white-space: nowrap;
+    }
     .foot {
       grid-column: 1 / -1;
       display: flex;
       align-items: center;
       gap: 8px;
     }
-    .info {
-      flex: 1;
-      display: flex;
-      flex-wrap: wrap;
-      column-gap: 8px;
-      font-size: 13px;
-      color: var(--text-soft);
-      line-height: 1.3;
-    }
-    .more {
-      color: var(--accent);
-    }
-    .info span {
-      white-space: nowrap;
-    }
     .review {
       color: var(--warn);
     }
+    /* Fixed width: buttons that come and go must not resize the slider. */
     .controls {
       display: flex;
       flex: none;
@@ -191,7 +201,7 @@ import { DiaryStore } from '../state/diary.store';
       cursor: pointer;
       background: linear-gradient(
           90deg,
-          var(--accent) var(--at),
+          var(--category) var(--at),
           var(--track) var(--at) var(--end),
           var(--line) var(--end)
         )

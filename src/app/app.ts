@@ -77,7 +77,6 @@ import { WorkoutsView } from './ui/workouts-view';
   styles: `
     :host {
       --accent: #f3a3b5;
-      --accent-deep: #74455a;
       --on-accent: #2b0d16;
       display: block;
       max-width: 560px;

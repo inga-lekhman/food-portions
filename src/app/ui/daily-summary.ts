@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { formatPortions } from '../core/format';
 import { DiaryStore } from '../state/diary.store';
+import { CATEGORY_COLORS } from './category-colors';
 
 @Component({
   selector: 'app-daily-summary',
@@ -36,6 +37,7 @@ import { DiaryStore } from '../state/diary.store';
       @for (c of store.categories(); track c.id) {
         <button
           type="button"
+          [style.--category]="colors[c.id]"
           [style.--fill.%]="c.usage.used * 100"
           [class.full]="c.usage.isFull"
           [attr.aria-label]="'Категорія ' + c.id + ', використано ' + c.usage.percent + '%'"
@@ -88,20 +90,21 @@ import { DiaryStore } from '../state/diary.store';
       overflow: hidden;
       font-weight: 700;
       background: var(--surface);
+      box-shadow: inset 0 -3px var(--category);
     }
     nav button::before {
       content: '';
       position: absolute;
       inset: auto 0 0;
       height: var(--fill);
-      background: var(--accent-deep);
+      background: color-mix(in srgb, var(--category) 45%, var(--surface));
       transition: height 0.15s;
     }
     nav button.full {
-      color: var(--on-accent);
+      color: var(--bg);
     }
     nav button.full::before {
-      background: var(--accent);
+      background: var(--category);
     }
     nav span {
       position: relative;
@@ -110,6 +113,7 @@ import { DiaryStore } from '../state/diary.store';
 })
 export class DailySummary {
   protected readonly store = inject(DiaryStore);
+  protected readonly colors = CATEGORY_COLORS;
   protected readonly summary = this.store.summary;
   protected readonly portions = computed(() => formatPortions(this.summary().portions));
   protected readonly protein = computed(() => {
